@@ -185,6 +185,14 @@
       font-size: 12px;
       color: var(--muted);
       background: rgba(0, 255, 102, 0.015);
+      transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .file-box.drag-active {
+      border-color: var(--green);
+      background: rgba(0, 255, 102, 0.08);
+      box-shadow: 0 0 18px rgba(0, 255, 102, 0.25), inset 0 0 12px rgba(0, 255, 102, 0.15);
+      color: var(--green);
     }
 
     .file-name {
@@ -506,7 +514,7 @@
       <button id="btnPick" class="btn btn-pulse">[ Datei laden ]</button>
 
       <div class="file-box" id="fileBox">
-        <div id="emptyHint">&gt; Warte auf Video-Input...</div>
+        <div id="emptyHint">&gt; Warte auf Video-Input (Klick / Drag &amp; Drop)...</div>
         <div id="fileDetails" style="display:none; flex-direction:column; gap:7px;">
           <div class="file-name" id="metaName"></div>
           <div class="meta-row"><span>AUFLÖSUNG</span><strong id="metaRes">-</strong></div>
@@ -685,6 +693,8 @@ SOFTWARE.</pre>
     const { open } = window.__TAURI__.dialog;
     const { listen } = window.__TAURI__.event;
 
+    const ALLOWED_EXTENSIONS = ["mp4", "mkv", "mov", "avi", "webm", "flv", "wmv", "ts", "m4v"];
+
     let selectedPath = null;
     let videoDuration = 0;
     let originalSizeMb = 0;
@@ -693,6 +703,7 @@ SOFTWARE.</pre>
     let useGpu = true;
     let hwAvailable = false;
     let lastOutputPath = null;
+    let isConverting = false;
 
     // Externe Footer-Links im Systembrowser öffnen
     document.querySelectorAll(".footer-link").forEach(link => {
@@ -778,24 +789,25 @@ SOFTWARE.</pre>
     setupSelector("formatList", val => selectedFormat = val);
     setupSelector("qualityList", val => selectedQuality = val);
 
-    document.getElementById("btnPick").addEventListener("click", async () => {
-      const file = await open({
-        multiple: false,
-        filters: [{
-          name: "Videodateien",
-          extensions: ["mp4", "mkv", "mov", "avi", "webm", "flv", "wmv", "ts", "m4v"]
-        }]
-      });
-
-      if (!file) return;
+    // Gemeinsame Ladefunktion für Klick-Dialog und Drag & Drop
+    async function loadVideoFile(filePath) {
+      if (!filePath || isConverting) return;
 
       const errorEl = document.getElementById("errorMsg");
+      const ext = filePath.split(".").pop()?.toLowerCase() || "";
+
+      if (!ALLOWED_EXTENSIONS.includes(ext)) {
+        errorEl.textContent = `FEHLER: Dateiformat ".${ext || "unbekannt"}" wird nicht unterstützt.`;
+        errorEl.style.display = "block";
+        return;
+      }
+
       errorEl.style.display = "none";
       document.getElementById("previewBox").style.display = "none";
 
       try {
-        const info = await invoke("probe_video", { path: file });
-        selectedPath = file;
+        const info = await invoke("probe_video", { path: filePath });
+        selectedPath = filePath;
         videoDuration = info.duration_secs;
         originalSizeMb = info.size_mb;
 
@@ -815,7 +827,42 @@ SOFTWARE.</pre>
         errorEl.textContent = String(err);
         errorEl.style.display = "block";
       }
+    }
+
+    document.getElementById("btnPick").addEventListener("click", async () => {
+      const file = await open({
+        multiple: false,
+        filters: [{
+          name: "Videodateien",
+          extensions: ALLOWED_EXTENSIONS
+        }]
+      });
+
+      if (file) {
+        await loadVideoFile(file);
+      }
     });
+
+    // Tauri v2 Drag & Drop Unterstützung
+    if (window.__TAURI__?.webview?.getCurrentWebview) {
+      const fileBox = document.getElementById("fileBox");
+      window.__TAURI__.webview.getCurrentWebview().onDragDropEvent(async (event) => {
+        const { type, paths } = event.payload;
+
+        if (type === "enter" || type === "over") {
+          if (!isConverting) {
+            fileBox.classList.add("drag-active");
+          }
+        } else if (type === "cancel") {
+          fileBox.classList.remove("drag-active");
+        } else if (type === "drop") {
+          fileBox.classList.remove("drag-active");
+          if (paths && paths.length > 0) {
+            await loadVideoFile(paths[0]);
+          }
+        }
+      });
+    }
 
     listen("conversion-progress", (event) => {
       const pct = event.payload;
@@ -824,7 +871,7 @@ SOFTWARE.</pre>
     });
 
     document.getElementById("btnStart").addEventListener("click", async () => {
-      if (!selectedPath) return;
+      if (!selectedPath || isConverting) return;
 
       const btnStart = document.getElementById("btnStart");
       const btnPick = document.getElementById("btnPick");
@@ -832,6 +879,7 @@ SOFTWARE.</pre>
       const previewBox = document.getElementById("previewBox");
       const errorEl = document.getElementById("errorMsg");
 
+      isConverting = true;
       btnStart.disabled = true;
       btnStart.classList.remove("btn-pulse");
       btnPick.disabled = true;
@@ -866,6 +914,7 @@ SOFTWARE.</pre>
         errorEl.style.display = "block";
         progressWrap.style.display = "none";
       } finally {
+        isConverting = false;
         btnStart.disabled = false;
         btnPick.disabled = false;
       }
