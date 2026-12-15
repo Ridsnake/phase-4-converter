@@ -1,6 +1,10 @@
 # Phase 4 Converter
 
 <p align="center">
+  <img src="assets/social_preview-transformed.jpg" alt="Phase 4 Converter interface" width="900">
+</p>
+
+<p align="center">
   <img src="assets/converter-preview.gif" alt="Phase 4 Converter interface" width="900">
 </p>
 
