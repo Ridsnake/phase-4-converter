@@ -1,0 +1,929 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <title>SYS://PHASE-4_CONVERTER Version 1.0</title>
+  <style>
+    :root {
+      --bg: #030704;
+      --panel: #060d08;
+      --panel-hover: #0b1910;
+      --border: #133b22;
+      --green: #00ff66;
+      --green-mid: #16a34a;
+      --green-dim: #4ade80;
+      --muted: #5c8a6c;
+      --glow-soft: rgba(0, 255, 102, 0.14);
+      --glow-strong: rgba(0, 255, 102, 0.45);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: "Cascadia Code", "Consolas", "Courier New", monospace;
+    }
+
+    body {
+      background: radial-gradient(circle at center, #07120a 0%, var(--bg) 100%);
+      color: var(--green);
+      height: 100vh;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      user-select: none;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* Dezenter CRT-Scanline-Effekt */
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(0, 0, 0, 0) 0px,
+        rgba(0, 0, 0, 0) 2px,
+        rgba(0, 20, 8, 0.28) 3px,
+        rgba(0, 20, 8, 0.28) 4px
+      );
+      pointer-events: none;
+      z-index: 999;
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% {
+        box-shadow: 0 0 8px rgba(0, 255, 102, 0.25), inset 0 0 6px rgba(0, 255, 102, 0.15);
+        border-color: #00ff66;
+      }
+      50% {
+        box-shadow: 0 0 22px rgba(0, 255, 102, 0.75), inset 0 0 14px rgba(0, 255, 102, 0.35);
+        border-color: #86efac;
+      }
+    }
+
+    @keyframes blinkCursor {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0; }
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 7px 14px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      font-size: 12px;
+      letter-spacing: 0.06em;
+      text-shadow: 0 0 6px rgba(0, 255, 102, 0.4);
+      flex-shrink: 0;
+    }
+
+    .cursor {
+      display: inline-block;
+      width: 8px;
+      height: 13px;
+      background: var(--green);
+      vertical-align: middle;
+      margin-left: 4px;
+      animation: blinkCursor 1s infinite;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .step-col {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      box-shadow: inset 0 0 24px rgba(0, 255, 102, 0.03);
+      min-height: 0;
+    }
+
+    .step-header {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding-bottom: 8px;
+      border-bottom: 1px dashed var(--border);
+    }
+
+    .badge {
+      padding: 2px 6px;
+      border: 1px solid var(--green);
+      background: var(--glow-soft);
+      color: var(--green);
+      font-weight: 700;
+      font-size: 11.5px;
+      text-shadow: 0 0 6px var(--glow-strong);
+      flex-shrink: 0;
+    }
+
+    .step-title {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      text-shadow: 0 0 8px rgba(0, 255, 102, 0.35);
+    }
+
+    .btn {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--green);
+      border-radius: 3px;
+      background: rgba(0, 255, 102, 0.1);
+      color: var(--green);
+      font-size: 12.5px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+      text-shadow: 0 0 6px rgba(0, 255, 102, 0.45);
+    }
+
+    .btn:hover:not(:disabled) {
+      background: var(--green);
+      color: #020503;
+      text-shadow: none;
+    }
+
+    .btn:disabled {
+      opacity: 0.3;
+      border-color: var(--border);
+      cursor: not-allowed;
+      box-shadow: none;
+      animation: none;
+    }
+
+    .btn-pulse:not(:disabled) {
+      animation: pulseGlow 2s infinite ease-in-out;
+    }
+
+    .file-box {
+      flex: 1;
+      border: 1px dashed var(--border);
+      border-radius: 3px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted);
+      background: rgba(0, 255, 102, 0.015);
+      transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .file-box.drag-active {
+      border-color: var(--green);
+      background: rgba(0, 255, 102, 0.08);
+      box-shadow: 0 0 18px rgba(0, 255, 102, 0.25), inset 0 0 12px rgba(0, 255, 102, 0.15);
+      color: var(--green);
+    }
+
+    .file-name {
+      color: var(--green);
+      font-weight: 700;
+      word-break: break-all;
+      font-size: 12.5px;
+      text-shadow: 0 0 6px rgba(0, 255, 102, 0.35);
+    }
+
+    .meta-row {
+      display: flex;
+      justify-content: space-between;
+      border-top: 1px dotted rgba(0, 255, 102, 0.18);
+      padding-top: 6px;
+    }
+
+    .meta-row strong {
+      color: var(--green-dim);
+    }
+
+    .option-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .option-card {
+      padding: 9px 11px;
+      border-radius: 3px;
+      border: 1px solid var(--border);
+      background: rgba(0, 255, 102, 0.015);
+      cursor: pointer;
+      transition: 0.15s ease;
+    }
+
+    .option-card:hover {
+      background: var(--panel-hover);
+      border-color: var(--green-mid);
+    }
+
+    .option-card.active {
+      border-color: var(--green);
+      background: var(--glow-soft);
+      box-shadow: 0 0 12px rgba(0, 255, 102, 0.22), inset 0 0 8px rgba(0, 255, 102, 0.12);
+    }
+
+    .option-title {
+      font-size: 12.5px;
+      font-weight: 700;
+      margin-bottom: 2px;
+      color: var(--green);
+    }
+
+    .option-card.active .option-title::before {
+      content: "> ";
+    }
+
+    .option-sub {
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.3;
+    }
+
+    .gpu-toggle {
+      margin-top: auto;
+      padding: 8px 11px;
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      background: rgba(0, 255, 102, 0.03);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      font-size: 11.5px;
+      transition: 0.15s ease;
+    }
+
+    .gpu-toggle.active {
+      border-color: var(--green);
+      background: var(--glow-soft);
+      box-shadow: 0 0 10px rgba(0, 255, 102, 0.2);
+    }
+
+    .gpu-state {
+      font-weight: 700;
+      padding: 1px 6px;
+      border: 1px solid currentColor;
+    }
+
+    .progress-wrap {
+      display: none;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .progress-bar {
+      width: 100%;
+      height: 11px;
+      background: #030905;
+      border: 1px solid var(--border);
+      padding: 2px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: repeating-linear-gradient(
+        90deg,
+        var(--green) 0px,
+        var(--green) 8px,
+        #052e16 8px,
+        #052e16 11px
+      );
+      box-shadow: 0 0 10px var(--glow-strong);
+      transition: width 0.2s ease;
+    }
+
+    .preview-box {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: auto;
+    }
+
+    video {
+      width: 100%;
+      max-height: 135px;
+      border-radius: 3px;
+      background: #000;
+      border: 1px solid var(--green-mid);
+    }
+
+    .error-msg {
+      color: #ff5555;
+      border: 1px solid #7f1d1d;
+      background: rgba(127, 29, 29, 0.2);
+      padding: 7px;
+      font-size: 11px;
+      line-height: 1.35;
+      display: none;
+    }
+
+    .hint {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: auto;
+      border-top: 1px dashed var(--border);
+      padding-top: 7px;
+    }
+
+    /* FUSSZEILE */
+    .footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 14px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      font-size: 11.5px;
+      color: var(--muted);
+      flex-shrink: 0;
+    }
+
+    .footer-left {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .heart {
+      color: var(--green);
+      text-shadow: 0 0 8px var(--glow-strong);
+    }
+
+    .footer-link {
+      color: var(--green-dim);
+      text-decoration: none;
+      cursor: pointer;
+      transition: 0.15s ease;
+    }
+
+    .footer-link:hover {
+      color: var(--green);
+      text-shadow: 0 0 8px var(--glow-strong);
+      text-decoration: underline;
+    }
+
+    .about-btn {
+      background: transparent;
+      border: none;
+      color: var(--green-dim);
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 2px 6px;
+      letter-spacing: 0.05em;
+      transition: 0.15s ease;
+    }
+
+    .about-btn:hover {
+      color: var(--green);
+      text-shadow: 0 0 8px var(--glow-strong);
+    }
+
+    /* ABOUT MODAL */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 5, 3, 0.86);
+      z-index: 500;
+      place-items: center;
+      padding: 24px;
+    }
+
+    .modal-backdrop.open {
+      display: grid;
+    }
+
+    .modal-box {
+      width: 100%;
+      max-width: 760px;
+      max-height: 540px;
+      background: #050b07;
+      border: 1px solid var(--green);
+      box-shadow: 0 0 28px rgba(0, 255, 102, 0.25);
+      border-radius: 4px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 16px;
+      border-bottom: 1px dashed var(--border);
+      background: var(--panel);
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .modal-close {
+      background: transparent;
+      border: 1px solid var(--green);
+      color: var(--green);
+      padding: 3px 9px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .modal-close:hover {
+      background: var(--green);
+      color: #020503;
+    }
+
+    .modal-body {
+      padding: 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      font-size: 12px;
+      line-height: 1.5;
+      color: var(--green-dim);
+      user-select: text;
+    }
+
+    .modal-section-title {
+      color: var(--green);
+      font-weight: 700;
+      border-bottom: 1px dotted var(--border);
+      padding-bottom: 4px;
+      margin-bottom: 6px;
+      text-transform: uppercase;
+    }
+
+    .tool-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .tool-list li::before {
+      content: "> ";
+      color: var(--green);
+    }
+
+    .license-pre {
+      background: #030704;
+      border: 1px solid var(--border);
+      padding: 12px;
+      font-size: 11px;
+      line-height: 1.45;
+      color: var(--muted);
+      white-space: pre-wrap;
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div>SYS://PHASE-4_CONVERTER Version 1.0 <span class="cursor"></span></div>
+    <div id="hwBadge">ENCODER: PRÜFE HARDWARE...</div>
+  </div>
+
+  <div class="grid">
+    <!-- SCHRITT 1: QUELLE -->
+    <div class="step-col">
+      <div class="step-header">
+        <div class="badge">[01]</div>
+        <div class="step-title">Quelldatei</div>
+      </div>
+
+      <button id="btnPick" class="btn btn-pulse">[ Datei laden ]</button>
+
+      <div class="file-box" id="fileBox">
+        <div id="emptyHint">&gt; Warte auf Video-Input (Klick / Drag &amp; Drop)...</div>
+        <div id="fileDetails" style="display:none; flex-direction:column; gap:7px;">
+          <div class="file-name" id="metaName"></div>
+          <div class="meta-row"><span>AUFLÖSUNG</span><strong id="metaRes">-</strong></div>
+          <div class="meta-row"><span>LAUFZEIT</span><strong id="metaDur">-</strong></div>
+          <div class="meta-row"><span>CODEC</span><strong id="metaCodec">-</strong></div>
+          <div class="meta-row"><span>GRÖSSE</span><strong id="metaSize">-</strong></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SCHRITT 2: FORMAT -->
+    <div class="step-col">
+      <div class="step-header">
+        <div class="badge">[02]</div>
+        <div class="step-title">Zielformat</div>
+      </div>
+
+      <div class="option-list" id="formatList">
+        <div class="option-card active" data-value="mp4_h264">
+          <div class="option-title">MP4 (H.264)</div>
+          <div class="option-sub">Maximale Kompatibilität – Handy, TV &amp; Browser</div>
+        </div>
+        <div class="option-card" data-value="mp4_h265">
+          <div class="option-title">MP4 (H.265 / HEVC)</div>
+          <div class="option-sub">Kompakter bei gleicher Schärfe</div>
+        </div>
+        <div class="option-card" data-value="mkv_h265">
+          <div class="option-title">MKV (H.265)</div>
+          <div class="option-sub">Archiv-Container + unveränderte Tonspur</div>
+        </div>
+        <div class="option-card" data-value="webm_vp9">
+          <div class="option-title">WebM (VP9)</div>
+          <div class="option-sub">Optimiert für Web &amp; HTML5 (CPU)</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SCHRITT 3: QUALITÄT -->
+    <div class="step-col">
+      <div class="step-header">
+        <div class="badge">[03]</div>
+        <div class="step-title">Qualität</div>
+      </div>
+
+      <div class="option-list" id="qualityList">
+        <div class="option-card" data-value="high">
+          <div class="option-title">HOCH (Master)</div>
+          <div class="option-sub">Visuell verlustfrei – ideal für wichtige Clips</div>
+        </div>
+        <div class="option-card active" data-value="balanced">
+          <div class="option-title">AUSGEWOGEN</div>
+          <div class="option-sub">Optimales Verhältnis aus Schärfe &amp; Größe</div>
+        </div>
+        <div class="option-card" data-value="compact">
+          <div class="option-title">KOMPAKT</div>
+          <div class="option-sub">Kleine Dateigröße zum schnellen Teilen</div>
+        </div>
+        <div class="option-card" data-value="copy">
+          <div class="option-title">1:1 STREAM-KOPIE</div>
+          <div class="option-sub">Kein Re-Encode – fertig in ~1 Sekunde</div>
+        </div>
+      </div>
+
+      <div class="gpu-toggle active" id="gpuToggle" title="Nutzt die Grafikkarte für extrem schnelle Konvertierung">
+        <span id="gpuLabel">GPU-TURBO</span>
+        <span class="gpu-state" id="gpuState">AN</span>
+      </div>
+    </div>
+
+    <!-- SCHRITT 4: ERGEBNIS -->
+    <div class="step-col">
+      <div class="step-header">
+        <div class="badge">[04]</div>
+        <div class="step-title">Ausführung</div>
+      </div>
+
+      <button id="btnStart" class="btn" disabled>[ Konvertieren ]</button>
+
+      <div class="progress-wrap" id="progressWrap">
+        <div style="display:flex; justify-content:space-between; font-size:11.5px;">
+          <span id="statusText">&gt; VERARBEITE...</span>
+          <strong id="pctText">0 %</strong>
+        </div>
+        <div class="progress-bar">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+      </div>
+
+      <div class="error-msg" id="errorMsg"></div>
+
+      <div class="preview-box" id="previewBox">
+        <video id="videoPreview" controls></video>
+        <div style="font-size:11px; color:var(--green-dim);" id="resultSummary"></div>
+        <button id="btnReveal" class="btn btn-pulse">[ Im Ordner zeigen ]</button>
+      </div>
+
+      <div class="hint">ZIEL: SYSTEM-DOWNLOADS</div>
+    </div>
+  </div>
+
+  <!-- FUSSZEILE -->
+  <footer class="footer">
+    <div class="footer-left">
+      <span>Created with <span class="heart">&hearts;</span> by Ridsnake</span>
+      <span>| Build 1.0 | 2026 |</span>
+      <a class="footer-link" data-url="https://github.com/Ridsnake">Github</a>
+      <span>|</span>
+      <a class="footer-link" data-url="https://www.instagram.com/ridsnake.dev/">Instagram</a>
+      <span>|</span>
+      <a class="footer-link" data-url="https://www.facebook.com/GrmanFear">Facebook</a>
+      <span>|</span>
+      <a class="footer-link" data-url="https://discord.com/users/502198783682281472">Discord</a>
+      <span>|</span>
+    </div>
+    <button id="btnAbout" class="about-btn">[ About ]</button>
+  </footer>
+
+  <!-- ABOUT MODAL -->
+  <div class="modal-backdrop" id="aboutModal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <span>SYS://ABOUT_AND_LICENSES</span>
+        <button id="btnCloseAbout" class="modal-close">[ SCHLIESSEN ]</button>
+      </div>
+      <div class="modal-body">
+        <div>
+          <div class="modal-section-title">Transparenz &amp; Sicherheit</div>
+          <p>
+            Dieses Tool arbeitet zu 100 % lokal auf deinem Rechner. Es werden keine Videodaten hochgeladen,
+            keine Telemetrie gesammelt und keine Hintergrunddienste installiert. Alle Konvertierungen laufen
+            ausschließlich über deine lokale FFmpeg-Installation direkt in deinen System-Downloads-Ordner.
+          </p>
+        </div>
+
+        <div>
+          <div class="modal-section-title">Verwendete Open-Source-Tools &amp; Bibliotheken</div>
+          <ul class="tool-list">
+            <li><strong>FFmpeg &amp; FFprobe</strong> (LGPL v2.1+ / GPL v2+, Windows-Builds via gyan.dev) – Video-Analyse &amp; Hardware-/Software-Encoding</li>
+            <li><strong>Rust</strong> (MIT / Apache-2.0 License) – Natives System-Backend</li>
+            <li><strong>Tauri v2 &amp; tauri-plugin-dialog</strong> (MIT / Apache-2.0 License) – Desktop-Fenster &amp; native Dateidialoge</li>
+            <li><strong>Serde &amp; Serde JSON</strong> (MIT / Apache-2.0 License) – Auswertung der FFprobe-Metadaten</li>
+            <li><strong>dirs</strong> (MIT / Apache-2.0 License) – Plattformunabhängige Ermittlung des Downloads-Ordners</li>
+          </ul>
+        </div>
+
+        <div>
+          <div class="modal-section-title">MIT License</div>
+          <pre class="license-pre">MIT License
+
+Copyright (c) 2026 Ridsnake
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const { invoke, convertFileSrc } = window.__TAURI__.core;
+    const { open } = window.__TAURI__.dialog;
+    const { listen } = window.__TAURI__.event;
+
+    const ALLOWED_EXTENSIONS = ["mp4", "mkv", "mov", "avi", "webm", "flv", "wmv", "ts", "m4v"];
+
+    let selectedPath = null;
+    let videoDuration = 0;
+    let originalSizeMb = 0;
+    let selectedFormat = "mp4_h264";
+    let selectedQuality = "balanced";
+    let useGpu = true;
+    let hwAvailable = false;
+    let lastOutputPath = null;
+    let isConverting = false;
+
+    // Externe Footer-Links im Systembrowser öffnen
+    document.querySelectorAll(".footer-link").forEach(link => {
+      link.addEventListener("click", async () => {
+        const url = link.dataset.url;
+        if (url) {
+          await invoke("open_url", { url });
+        }
+      });
+    });
+
+    // About-Modal Steuerung
+    const aboutModal = document.getElementById("aboutModal");
+    document.getElementById("btnAbout").addEventListener("click", () => {
+      aboutModal.classList.add("open");
+    });
+    document.getElementById("btnCloseAbout").addEventListener("click", () => {
+      aboutModal.classList.remove("open");
+    });
+    aboutModal.addEventListener("click", (e) => {
+      if (e.target === aboutModal) {
+        aboutModal.classList.remove("open");
+      }
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        aboutModal.classList.remove("open");
+      }
+    });
+
+    // Hardware-Encoder beim Start prüfen
+    invoke("detect_hw_encoders").then(hw => {
+      hwAvailable = hw.available;
+      useGpu = hw.available;
+      document.getElementById("hwBadge").textContent = hw.available
+        ? `HW-ENCODER: ${hw.label} [BEREIT]`
+        : "HW-ENCODER: NUR CPU";
+      updateGpuToggleUI();
+    });
+
+    function updateGpuToggleUI() {
+      const toggle = document.getElementById("gpuToggle");
+      const state = document.getElementById("gpuState");
+      if (!hwAvailable) {
+        useGpu = false;
+        toggle.classList.remove("active");
+        state.textContent = "N/A";
+        return;
+      }
+      if (useGpu) {
+        toggle.classList.add("active");
+        state.textContent = "AN";
+      } else {
+        toggle.classList.remove("active");
+        state.textContent = "AUS";
+      }
+    }
+
+    document.getElementById("gpuToggle").addEventListener("click", () => {
+      if (!hwAvailable) return;
+      useGpu = !useGpu;
+      updateGpuToggleUI();
+    });
+
+    function formatDuration(secs) {
+      if (!secs || secs <= 0) return "0:00";
+      const m = Math.floor(secs / 60);
+      const s = Math.floor(secs % 60).toString().padStart(2, "0");
+      return `${m}:${s} MIN`;
+    }
+
+    function setupSelector(containerId, onChange) {
+      const container = document.getElementById(containerId);
+      container.querySelectorAll(".option-card").forEach(card => {
+        card.addEventListener("click", () => {
+          container.querySelectorAll(".option-card").forEach(c => c.classList.remove("active"));
+          card.classList.add("active");
+          onChange(card.dataset.value);
+        });
+      });
+    }
+
+    setupSelector("formatList", val => selectedFormat = val);
+    setupSelector("qualityList", val => selectedQuality = val);
+
+    // Gemeinsame Ladefunktion für Klick-Dialog und Drag & Drop
+    async function loadVideoFile(filePath) {
+      if (!filePath || isConverting) return;
+
+      const errorEl = document.getElementById("errorMsg");
+      const ext = filePath.split(".").pop()?.toLowerCase() || "";
+
+      if (!ALLOWED_EXTENSIONS.includes(ext)) {
+        errorEl.textContent = `FEHLER: Dateiformat ".${ext || "unbekannt"}" wird nicht unterstützt.`;
+        errorEl.style.display = "block";
+        return;
+      }
+
+      errorEl.style.display = "none";
+      document.getElementById("previewBox").style.display = "none";
+
+      try {
+        const info = await invoke("probe_video", { path: filePath });
+        selectedPath = filePath;
+        videoDuration = info.duration_secs;
+        originalSizeMb = info.size_mb;
+
+        document.getElementById("emptyHint").style.display = "none";
+        document.getElementById("fileDetails").style.display = "flex";
+        document.getElementById("metaName").textContent = info.file_name;
+        document.getElementById("metaRes").textContent = info.resolution;
+        document.getElementById("metaDur").textContent = formatDuration(info.duration_secs);
+        document.getElementById("metaCodec").textContent = info.codec;
+        document.getElementById("metaSize").textContent = `${info.size_mb.toFixed(1)} MB`;
+
+        document.getElementById("btnPick").classList.remove("btn-pulse");
+        const btnStart = document.getElementById("btnStart");
+        btnStart.disabled = false;
+        btnStart.classList.add("btn-pulse");
+      } catch (err) {
+        errorEl.textContent = String(err);
+        errorEl.style.display = "block";
+      }
+    }
+
+    document.getElementById("btnPick").addEventListener("click", async () => {
+      const file = await open({
+        multiple: false,
+        filters: [{
+          name: "Videodateien",
+          extensions: ALLOWED_EXTENSIONS
+        }]
+      });
+
+      if (file) {
+        await loadVideoFile(file);
+      }
+    });
+
+    // Tauri v2 Drag & Drop Unterstützung
+    if (window.__TAURI__?.webview?.getCurrentWebview) {
+      const fileBox = document.getElementById("fileBox");
+      window.__TAURI__.webview.getCurrentWebview().onDragDropEvent(async (event) => {
+        const { type, paths } = event.payload;
+
+        if (type === "enter" || type === "over") {
+          if (!isConverting) {
+            fileBox.classList.add("drag-active");
+          }
+        } else if (type === "cancel") {
+          fileBox.classList.remove("drag-active");
+        } else if (type === "drop") {
+          fileBox.classList.remove("drag-active");
+          if (paths && paths.length > 0) {
+            await loadVideoFile(paths[0]);
+          }
+        }
+      });
+    }
+
+    listen("conversion-progress", (event) => {
+      const pct = event.payload;
+      document.getElementById("progressFill").style.width = `${pct}%`;
+      document.getElementById("pctText").textContent = `${pct} %`;
+    });
+
+    document.getElementById("btnStart").addEventListener("click", async () => {
+      if (!selectedPath || isConverting) return;
+
+      const btnStart = document.getElementById("btnStart");
+      const btnPick = document.getElementById("btnPick");
+      const progressWrap = document.getElementById("progressWrap");
+      const previewBox = document.getElementById("previewBox");
+      const errorEl = document.getElementById("errorMsg");
+
+      isConverting = true;
+      btnStart.disabled = true;
+      btnStart.classList.remove("btn-pulse");
+      btnPick.disabled = true;
+      errorEl.style.display = "none";
+      previewBox.style.display = "none";
+      progressWrap.style.display = "flex";
+      document.getElementById("progressFill").style.width = "0%";
+      document.getElementById("pctText").textContent = "0 %";
+      document.getElementById("statusText").textContent = useGpu
+        ? "> GPU-ENCODING LÄUFT..."
+        : "> CPU-ENCODING LÄUFT...";
+
+      try {
+        const result = await invoke("convert_video", {
+          inputPath: selectedPath,
+          format: selectedFormat,
+          quality: selectedQuality,
+          durationSecs: videoDuration,
+          useGpu: useGpu
+        });
+
+        lastOutputPath = result.output_path;
+        document.getElementById("statusText").textContent = "> ABGESCHLOSSEN [OK]";
+        document.getElementById("resultSummary").textContent =
+          `${result.output_name} (${originalSizeMb.toFixed(1)} MB -> ${result.output_size_mb.toFixed(1)} MB)`;
+
+        const videoEl = document.getElementById("videoPreview");
+        videoEl.src = convertFileSrc(result.output_path);
+        previewBox.style.display = "flex";
+      } catch (err) {
+        errorEl.textContent = String(err);
+        errorEl.style.display = "block";
+        progressWrap.style.display = "none";
+      } finally {
+        isConverting = false;
+        btnStart.disabled = false;
+        btnPick.disabled = false;
+      }
+    });
+
+    document.getElementById("btnReveal").addEventListener("click", async () => {
+      if (!lastOutputPath) return;
+      await invoke("reveal_in_explorer", { path: lastOutputPath });
+    });
+  </script>
+</body>
+</html>
