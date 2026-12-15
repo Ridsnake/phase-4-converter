@@ -63,6 +63,6 @@ Dieses Projekt steht unter der [MIT-Lizenz](LICENSE).
 ## Links
 
 - [GitHub](https://github.com/Ridsnake)
-- [Instagram](https://www.instagram.com/ridsnake.gaming/)
+- [Instagram](https://www.instagram.com/ridsnake.dev/)
 - [Facebook](https://www.facebook.com/GrmanFear)
 - [Discord](https://discord.com/users/502198783682281472)
