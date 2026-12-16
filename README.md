@@ -44,9 +44,8 @@ Verify that you have downloaded the official executable by comparing its SHA-256
 
 [View the official VirusTotal check](https://www.virustotal.com/gui/file/33a7324f091d707dc0303b68f14696586e2a1f4d32027c7502e945db0ba66906?nocache=1)
 
-VirusTotal may show a detection from the provider **Trapmine**: `Malicious.moderate.ml.score`. This is considered a false positive by the project author.
+VirusTotal may show a detection from the provider **Trapmine**: `Malicious.moderate.ml.score`. This is considered a false positive.
 
-*(Note: Please update this SHA-256 hash whenever you upload a newly compiled `.exe` to Releases.)*
 
 ---
 
@@ -86,9 +85,8 @@ Prüfe mit der SHA-256-Prüfsumme, ob du die offizielle EXE-Datei heruntergelade
 
 [Offiziellen VirusTotal-Check ansehen](https://www.virustotal.com/gui/file/33a7324f091d707dc0303b68f14696586e2a1f4d32027c7502e945db0ba66906?nocache=1)
 
-VirusTotal kann eine Erkennung des Providers **Trapmine** anzeigen: `Malicious.moderate.ml.score`. Laut Projektentwickler handelt es sich dabei um einen False Positive.
+VirusTotal kann eine Erkennung des Providers **Trapmine** anzeigen: `Malicious.moderate.ml.score`. Es handelt sich dabei um einen False Positive.
 
-*(Hinweis: Denke daran, diesen SHA-256-Hash zu aktualisieren, sobald du eine neu gebaute `.exe` hochlädst.)*
 
 ## License / Lizenz
 
